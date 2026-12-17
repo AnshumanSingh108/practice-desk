@@ -75,3 +75,13 @@ def test_ready_means_searchable_and_retry_does_not_duplicate(make_client, ids, d
         HANDLERS["index"](db, doc)
         db.commit()
         assert db.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == doc_id)) == n
+
+
+def test_each_party_role_is_its_own_chunk_and_missing_gstin_is_stated():
+    r, _ = extract(fixture_bytes("02_Meridian_Venue_Works/01_steel_distributor_invoice.pdf"), PDF, "D")
+    parties = {c.text.split(" on ")[0]: c.text for c in chunker.chunk(r) if c.kind == "party"}
+    assert any(k.startswith("Seller") for k in parties) and any(k.startswith("Manufacturer") for k in parties)
+    manu = next(t for k, t in parties.items() if k.startswith("Manufacturer"))
+    assert "Arcbeam" in manu
+    assert all("Arcbeam" not in t for k, t in parties.items() if not k.startswith("Manufacturer"))
+    assert all("GSTIN:" in t for t in parties.values())  # either a value or "not stated on the document"

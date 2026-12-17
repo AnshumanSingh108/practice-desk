@@ -30,14 +30,14 @@ def _cos(a, b) -> float:
     return sum(x * y for x, y in zip(a, b)) / ((math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))) or 1.0)
 
 
-def retrieve(db: Session, client_id: str, query: str, k: int | None = None) -> list[Hit]:
+def retrieve(db: Session, client_id: str, query: str, k: int | None = None, document_id: str | None = None) -> list[Hit]:
     k = k or settings.search_top_k
     qterms = T.content_terms(query)
     qvec = embedder.embed_query(query)
     if db.get_bind().dialect.name == "postgresql":
-        vec_ids, kw_ids, sims = _pg(db, client_id, qvec, qterms)
+        vec_ids, kw_ids, sims = _pg(db, client_id, qvec, qterms, document_id)
     else:
-        vec_ids, kw_ids, sims = _py(db, client_id, qvec, qterms)
+        vec_ids, kw_ids, sims = _py(db, client_id, qvec, qterms, document_id)
     fused: dict[str, float] = {}
     for ids in (vec_ids, kw_ids):
         for rank, cid in enumerate(ids):
@@ -51,10 +51,11 @@ def retrieve(db: Session, client_id: str, query: str, k: int | None = None) -> l
     return [Hit(by_id[i][0], by_id[i][1], sims.get(i, 0.0), fused[i]) for i in top if i in by_id]
 
 
-def _pg(db, client_id, qvec, qterms):
+def _pg(db, client_id, qvec, qterms, document_id):
     base = ("FROM chunks c JOIN documents d ON d.id = c.document_id "
-            "WHERE c.client_id = :cid AND d.client_id = :cid AND d.status = :ready")
-    p = {"cid": client_id, "ready": READY, "lim": POOL}
+            "WHERE c.client_id = :cid AND d.client_id = :cid AND d.status = :ready"
+            + (" AND c.document_id = :did" if document_id else ""))
+    p = {"cid": client_id, "ready": READY, "lim": POOL, **({"did": document_id} if document_id else {})}
     v = db.execute(text(f"SELECT c.id, 1 - (c.embedding <=> CAST(:q AS vector)) {base} "
                         "ORDER BY c.embedding <=> CAST(:q AS vector) LIMIT :lim"), {**p, "q": str(qvec)}).all()
     kw = []
@@ -66,10 +67,12 @@ def _pg(db, client_id, qvec, qterms):
     return [r[0] for r in v], [r[0] for r in kw], {r[0]: float(r[1]) for r in v}
 
 
-def _py(db, client_id, qvec, qterms):
-    rows = db.scalars(select(Chunk).join(Document, Document.id == Chunk.document_id)
-                      .where(Chunk.client_id == client_id, Document.client_id == client_id,
-                             Document.status == READY)).all()
+def _py(db, client_id, qvec, qterms, document_id):
+    q = (select(Chunk).join(Document, Document.id == Chunk.document_id)
+         .where(Chunk.client_id == client_id, Document.client_id == client_id, Document.status == READY))
+    if document_id:
+        q = q.where(Chunk.document_id == document_id)
+    rows = db.scalars(q).all()
     sims = {c.id: _cos(qvec, c.embedding) for c in rows if c.embedding}
     vec_ids = sorted(sims, key=sims.get, reverse=True)[:POOL]
     cov = {c.id: T.coverage(qterms, c.section_path + " " + c.text) for c in rows}

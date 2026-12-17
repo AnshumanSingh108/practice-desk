@@ -17,6 +17,10 @@ function Citations({ items, onOpen }) {
             {c.filename} · p.{c.page}{c.page_end > c.page ? `–${c.page_end}` : ""}{c.clause_ref ? ` · §${c.clause_ref}` : ""}
           </button>
           <div className="quote">“{c.quote}”</div>
+          {c.section_path && <div className="small muted">in {c.section_path}</div>}
+          {c.passage && c.passage !== c.quote && (
+            <details><summary className="small muted">Surrounding passage</summary><div className="passage">{c.passage}</div></details>
+          )}
         </li>
       ))}
     </ol>
@@ -30,9 +34,13 @@ export default function Chat({ client, onOpen }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [docs, setDocs] = useState([]);
+  const [scope, setScope] = useState(""); // "" = all ready documents
   const end = useRef();
 
   const loadSessions = () => api.sessions(client.id).then(setSessions, () => {});
+  const loadDocs = () => api.documents(client.id).then((d) => setDocs(d.filter((x) => x.status === "ready")), () => {});
+  useEffect(() => { loadDocs(); }, [client.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadSessions(); }, [client.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
 
@@ -42,7 +50,7 @@ export default function Chat({ client, onOpen }) {
     setQ(""); setError(""); setBusy(true);
     setMessages((m) => [...m, { role: "user", content: question }]);
     try {
-      const r = await api.chat(client.id, question, sid);
+      const r = await api.chat(client.id, question, sid, scope);
       setSid(r.session_id);
       setMessages((m) => [...m, { role: "assistant", content: r.answer, result: r }]);
       loadSessions();
@@ -80,6 +88,7 @@ export default function Chat({ client, onOpen }) {
               ) : (
                 <div>{m.content}</div>
               )}
+              {m.result?.note && <div className="conflict">⚠ {m.result.note}</div>}
               {m.result?.found && <Citations items={m.result.citations} onOpen={onOpen} />}
               {m.result?.cached && <span className="tag">cached</span>}
             </div>
@@ -88,6 +97,13 @@ export default function Chat({ client, onOpen }) {
           <div ref={end} />
         </div>
         {error && <div className="banner err">{error}</div>}
+        <div className="scope small muted">
+          Ask about:{" "}
+          <select value={scope} onChange={(e) => setScope(e.target.value)} onFocus={loadDocs}>
+            <option value="">all ready documents</option>
+            {docs.map((d) => <option key={d.id} value={d.id}>{d.filename}</option>)}
+          </select>
+        </div>
         <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about this client's documents" maxLength={1000} />
           <button className="primary" disabled={busy || q.trim().length < 2}>Ask</button>

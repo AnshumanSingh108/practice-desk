@@ -49,7 +49,8 @@ export const api = {
   extraction: (id) => request(`/documents/${id}/extraction`),
   pageImage: (id, page, width = 1000) => `${BASE}/api/documents/${id}/pages/${page}/image?width=${width}`,
   downloadUrl: (id) => `${BASE}/api/documents/${id}/extraction?download=true`,
-  chat: (clientId, question, session_id) => request(`/clients/${clientId}/chat`, { method: "POST", json: { question, session_id } }),
+  chat: (clientId, question, session_id, document_id) =>
+    request(`/clients/${clientId}/chat`, { method: "POST", json: { question, session_id, document_id: document_id || null } }),
   sessions: (clientId) => request(`/clients/${clientId}/chat/sessions`),
   session: (clientId, sid) => request(`/clients/${clientId}/chat/sessions/${sid}`),
 };

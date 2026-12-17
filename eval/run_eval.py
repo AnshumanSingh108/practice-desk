@@ -318,6 +318,39 @@ def _():
     return (hit and not after), f"repeat cached={hit}; after indexing a new document cached={after}"
 
 
+@check("steel_question_per_workspace", "The same steel question in two client workspaces gives different, correctly cited answers")
+def _():
+    q = "What is the total amount on the steel invoice?"
+    a, b = ask(ALICE, CID["Juniper Transit"], q), ask(ALICE, CID["Meridian Venue Works"], q)
+    own_a = {d["id"] for d in docs(ALICE, CID["Juniper Transit"]).values()}
+    own_b = {d["id"] for d in docs(ALICE, CID["Meridian Venue Works"]).values()}
+    ok = (a["found"] and b["found"] and a["answer"] != b["answer"]
+          and all(c["document_id"] in own_a for c in a["citations"]) and all(c["document_id"] in own_b for c in b["citations"]))
+    return ok, f"Juniper: {a['answer'][:90]!r} | Meridian: {b['answer'][:90]!r}"
+
+
+@check("parties_kept_separate", "Seller, bill-to and manufacturer are answered separately; an unestablished relationship is not inferred")
+def _():
+    m = CID["Meridian Venue Works"]
+    seller = ask(ALICE, m, "Who is the seller on the distributor invoice?")
+    maker = ask(ALICE, m, "Who is the manufacturer on the distributor invoice?")
+    bill = ask(ALICE, m, "Who is the bill-to party on the distributor invoice?")
+    unknown = ask(ALICE, m, "What is the GSTIN of the freight carrier?")
+    ok = ("Rivetlane" in seller["answer"] and "Arcbeam" in maker["answer"] and "Arcbeam" not in seller["answer"]
+          and bill["found"] and not unknown["found"])
+    return ok, f"seller={seller['answer'][:60]!r} manufacturer={maker['answer'][:60]!r} bill_to={bill['answer'][:60]!r} carrier_gstin found={unknown['found']}"
+
+
+@check("document_scope_and_conflict", "A question can target one document; passages that differ are shown with an explanation")
+def _():
+    cedar = CID["Cedar Fulfilment"]
+    ds = docs(DAVE, cedar)
+    only_notice = ask(DAVE, cedar, Q_COLD, document_id=ds["01_cold_chain_service_notice.pdf"]["id"])
+    r = ask(DAVE, cedar, "What is the filing deadline for a remedy request?")
+    ok = (not only_notice["found"]) and r["found"] and len(r["citations"]) >= 2 and "overrides" in r.get("note", "")
+    return ok, f"notice-only found={only_notice['found']}; note={r.get('note', '')[:140]!r}"
+
+
 # ----------------------------------------------------------------------------------------------- run
 def main():
     t0 = time.time()

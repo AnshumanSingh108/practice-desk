@@ -1,7 +1,7 @@
 {
   "backend": "fastembed",
-  "passed": 13,
-  "total": 13,
+  "passed": 16,
+  "total": 16,
   "checks": [
     {
       "id": "buried_clause",
@@ -29,7 +29,7 @@
       "title": "Questions the documents cannot answer return 'Not found' with no citations",
       "passed": true,
       "evidence": "all 4 unanswerable questions refused",
-      "seconds": 0.4
+      "seconds": 0.5
     },
     {
       "id": "tenant_isolation",
@@ -78,7 +78,7 @@
       "title": "Rotated/scanned images are read; handwriting is flagged, never invented; a mangled ID is repaired but marked for review",
       "passed": true,
       "evidence": "rotated jpg: ready, 16 rows; registration GSTIN 05DEMOX0105A1ZX (page showed 'OODEMOXO105A12x%', review=True); timber handwriting: 2 flag(s) with box, guess kept out of transcript",
-      "seconds": 0.1
+      "seconds": 0.0
     },
     {
       "id": "duplicates_and_failures",
@@ -92,6 +92,27 @@
       "title": "Repeat questions hit the cache; a newly indexed document invalidates it",
       "passed": true,
       "evidence": "repeat cached=True; after indexing a new document cached=False",
+      "seconds": 0.2
+    },
+    {
+      "id": "steel_question_per_workspace",
+      "title": "The same steel question in two client workspaces gives different, correctly cited answers",
+      "passed": true,
+      "evidence": "Juniper: 'invoice; vendor Northforge Steelworks; number NST-441; date 2026-12-02; total 112406.80; D' | Meridian: 'invoice; vendor Rivetlane Metals Distribution; number RM-071; date 2026-12-02; total 10228'",
+      "seconds": 0.2
+    },
+    {
+      "id": "parties_kept_separate",
+      "title": "Seller, bill-to and manufacturer are answered separately; an unestablished relationship is not inferred",
+      "passed": true,
+      "evidence": "seller='Seller on invoice RM-071 (vendor on the invoice: Rivetlane M' manufacturer='Manufacturer on invoice RM-071 (vendor on the invoice: Rivet' bill_to='Bill-to party (customer billed) on invoice RM-071 (vendor on' carrier_gstin found=False",
+      "seconds": 0.4
+    },
+    {
+      "id": "document_scope_and_conflict",
+      "title": "A question can target one document; passages that differ are shown with an explanation",
+      "passed": true,
+      "evidence": "notice-only found=False; note='Other passages state different values: p.1 (30 calendar days). The first citation is used because it states that it overrides the general ru'",
       "seconds": 0.2
     }
   ]

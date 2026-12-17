@@ -1,6 +1,6 @@
 # Evaluation results (fastembed embeddings)
 
-**13/13 checks passed**
+**16/16 checks passed**
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -17,3 +17,6 @@
 | ocr_and_recovery — Rotated/scanned images are read; handwriting is flagged, never invented; a mangled ID is repaired but marked for review | PASS | rotated jpg: ready, 16 rows; registration GSTIN 05DEMOX0105A1ZX (page showed 'OODEMOXO105A12x%', review=True); timber handwriting: 2 flag(s) with box, guess kept out of transcript |
 | duplicates_and_failures — Duplicates collapse to one document; a corrupted file fails visibly at the right stage with bounded retries | PASS | duplicate->same id=True; corrupted: failed at extract after 1 attempt(s), not searchable=True |
 | cache_is_scoped_and_invalidated — Repeat questions hit the cache; a newly indexed document invalidates it | PASS | repeat cached=True; after indexing a new document cached=False |
+| steel_question_per_workspace — The same steel question in two client workspaces gives different, correctly cited answers | PASS | Juniper: 'invoice; vendor Northforge Steelworks; number NST-441; date 2026-12-02; total 112406.80; D' / Meridian: 'invoice; vendor Rivetlane Metals Distribution; number RM-071; date 2026-12-02; total 10228' |
+| parties_kept_separate — Seller, bill-to and manufacturer are answered separately; an unestablished relationship is not inferred | PASS | seller='Seller on invoice RM-071 (vendor on the invoice: Rivetlane M' manufacturer='Manufacturer on invoice RM-071 (vendor on the invoice: Rivet' bill_to='Bill-to party (customer billed) on invoice RM-071 (vendor on' car |
+| document_scope_and_conflict — A question can target one document; passages that differ are shown with an explanation | PASS | notice-only found=False; note='Other passages state different values: p.1 (30 calendar days). The first citation is used because it states that it overrides the general ru' |

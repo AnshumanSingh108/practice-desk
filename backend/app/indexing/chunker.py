@@ -180,10 +180,36 @@ def chunk(result: ExtractionResult) -> list[ChunkDraft]:
     return [c for c in out if c.text.strip()]
 
 
+_ROLE_LABEL = {"seller": "Seller", "bill_to": "Bill-to party (customer billed)", "ship_to": "Ship-to party (delivery)",
+               "manufacturer": "Manufacturer", "registrant": "GST registrant"}
+
+
+def _party_chunks(result: ExtractionResult, context: str) -> list[ChunkDraft]:
+    """One chunk per role, so "who is the manufacturer?" and "who is the seller?" hit different passages and a role
+    the document does not establish is simply absent (or says its GSTIN is not stated), never inferred."""
+    parties = dict(result.invoice.parties) if result.invoice else {}
+    if result.registration:
+        parties.setdefault("registrant", result.registration)
+    out = []
+    for role, p in parties.items():
+        name = p.name.value if p.name and p.name.value else None
+        gstin = p.gstin.value if p.gstin and p.gstin.value else None
+        if not (name or gstin):
+            continue
+        anchor = (p.name.source if p.name and p.name.source else None) or (p.gstin.source if p.gstin else None)
+        if not anchor:
+            continue
+        text = f"{_ROLE_LABEL.get(role, role)}{context}: {name or 'name not stated'}; GSTIN: {gstin or 'not stated on the document'}"
+        if gstin and p.gstin_format_valid is False:
+            text += " (does not match the GSTIN format; needs review)"
+        out.append(ChunkDraft("party", text, anchor.page, anchor.page, tuple(anchor.bbox)))
+    return out
+
+
 def _invoice_summary(result: ExtractionResult) -> list[ChunkDraft]:
     inv = result.invoice
     if not inv:
-        return []
+        return _party_chunks(result, " on this document")
     bits = [f"{inv.doc_type.replace('_', ' ')}"]
     anchor = None
     for label, c in (("vendor", inv.vendor), ("number", inv.invoice_number), ("date", inv.date),
@@ -191,12 +217,13 @@ def _invoice_summary(result: ExtractionResult) -> list[ChunkDraft]:
         if c and c.value:
             bits.append(f"{label} {c.value}")
             anchor = anchor or c.source
-    for role, party in inv.parties.items():
-        if party.name and party.name.value:
-            bits.append(f"{role.replace('_', ' ')} {party.name.value}")
     for r in inv.references:
         if r.value.value:
             bits.append(f"{r.label} {r.value.value}")
-    if len(bits) < 2 or not anchor:
-        return []
-    return [ChunkDraft("invoice_summary", "; ".join(bits), anchor.page, anchor.page, tuple(anchor.bbox))]
+    context = f" on {inv.doc_type.replace('_', ' ')} {inv.invoice_number.value}" if inv.invoice_number and inv.invoice_number.value else " on this invoice"
+    if inv.vendor and inv.vendor.value:
+        context += f" (vendor on the invoice: {inv.vendor.value})"
+    out = _party_chunks(result, context)
+    if len(bits) >= 2 and anchor:
+        out.append(ChunkDraft("invoice_summary", "; ".join(bits), anchor.page, anchor.page, tuple(anchor.bbox)))
+    return out

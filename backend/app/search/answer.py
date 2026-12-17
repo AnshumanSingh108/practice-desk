@@ -23,7 +23,7 @@ _DISCLAIM = re.compile(r"\b(does not|do not|did not|is not|are not|not itself|ca
 _OVERRIDE = re.compile(r"\b(overrides?|supersedes?|except|unless|notwithstanding|subject to)\b", re.I)
 _NUMERIC_Q = re.compile(r"\b(how (many|much|long)|deadline|within|days?|amount|total|rate|when|date|limit)\b", re.I)
 _HAS_NUM = re.compile(r"\d")
-_ROW_KINDS = ("table_row", "summary", "invoice_summary")
+_ROW_KINDS = ("table_row", "summary", "invoice_summary", "party")
 
 
 def _sentences(h: Hit) -> list[str]:
@@ -69,12 +69,35 @@ def _cite(h: Hit, quote: str) -> dict:
     c = h.chunk
     return {"document_id": c.document_id, "filename": h.filename, "page": c.page_start, "page_end": c.page_end,
             "bbox": c.bbox, "clause_ref": c.clause_ref, "section_path": c.section_path,
-            "quote": quote[:400], "similarity": round(h.similarity, 3)}
+            "quote": quote[:400], "passage": c.text[:1200],  # quote = the sentences used; passage = whole clause/row
+            "similarity": round(h.similarity, 3)}
 
 
-def answer(db: Session, client_id: str, question: str) -> dict:
+_QTY = re.compile(r"\b(\d+)[\s-]*(?:calendar[\s-]*)?(day|week|month|hour|year)s?\b|\b\d{1,3}(?:,\d{3})*\.\d{2}\b", re.I)
+
+
+def _values(text: str) -> set[str]:
+    return {m.group(0).lower().replace("-", " ") for m in _QTY.finditer(text)}
+
+
+def _conflict_note(cites: list[dict]) -> str | None:
+    """If the supporting passages state different durations/amounts, say so instead of hiding it, and say why
+    the first one was chosen (it names itself as an override, otherwise it is simply the closest match)."""
+    first = _values(cites[0]["quote"])
+    others = [(c, _values(c["quote"])) for c in cites[1:]]
+    differing = [(c, v) for c, v in others if v and first and v != first]
+    if not differing:
+        return None
+    where = ", ".join(f"p.{c['page']} ({', '.join(sorted(v))})" for c, v in differing)
+    why = ("it states that it overrides the general rule" if _OVERRIDE.search(cites[0]["quote"])
+           else "it is the closest match to the question")
+    return (f"Other passages state different values: {where}. The first citation is used because {why}; "
+            "check which one applies to your case before relying on it.")
+
+
+def answer(db: Session, client_id: str, question: str, document_id: str | None = None) -> dict:
     qterms = T.content_terms(question)
-    hits = retrieve(db, client_id, question)
+    hits = retrieve(db, client_id, question, document_id=document_id)
     check_sim = settings.embedding_backend == "fastembed"
     ranked = sorted(
         (h for h in hits if _cov(qterms, h) >= settings.min_term_coverage
@@ -92,5 +115,9 @@ def answer(db: Session, client_id: str, question: str) -> dict:
             if p2 and (other.chunk.document_id, other.chunk.page_start) != (h.chunk.document_id, h.chunk.page_start):
                 cites.append(_cite(other, " ".join(p2)))
         ref = f" ({h.chunk.clause_ref})" if h.chunk.clause_ref else ""
-        return {"found": True, "answer": " ".join(picked) + ref, "citations": cites}
+        out = {"found": True, "answer": " ".join(picked) + ref, "citations": cites}
+        note = _conflict_note(cites)
+        if note:
+            out["note"] = note
+        return out
     return {"found": False, "answer": NOT_FOUND, "citations": []}

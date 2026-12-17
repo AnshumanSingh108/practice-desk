@@ -100,3 +100,32 @@ def test_one_shared_word_is_not_an_answer(cedar):
     dave, cid = cedar
     r = ask(dave, cid, "Who is the CEO of the vendor?")  # 'vendor' appears in the title line, 'CEO' nowhere
     assert r["found"] is False and r["citations"] == []
+
+
+def test_question_can_be_scoped_to_one_document(cedar):
+    dave, cid = cedar
+    docs = {d["filename"]: d["id"] for d in dave.get(f"/api/clients/{cid}/documents").json()}
+    only_notice = ask(dave, cid, Q, document_id=docs["notice.pdf"])
+    assert only_notice["found"] is False  # the agreement is excluded from this question
+    only_agreement = ask(dave, cid, Q, document_id=docs["agreement.pdf"])
+    assert only_agreement["found"] and only_agreement["citations"][0]["page"] == 13
+    assert only_agreement["cached"] is False  # scope is part of the cache key
+    assert ask(dave, cid, Q)["cached"] is False
+
+
+def test_document_scope_cannot_cross_workspaces(cedar, make_client, ids, drain):
+    dave, cid = cedar
+    cedar_doc = dave.get(f"/api/clients/{cid}/documents").json()[0]["id"]
+    alice = make_client("alice@northwind.test")
+    jun = ids["clients"]["Juniper Transit"]
+    r = alice.post(f"/api/clients/{jun}/chat", json={"question": Q, "document_id": cedar_doc})
+    assert r.status_code == 404
+
+
+def test_differing_values_are_explained_not_hidden(cedar):
+    dave, cid = cedar
+    r = ask(dave, cid, "What is the filing deadline for a remedy request?")
+    assert r["found"] and len(r["citations"]) >= 2
+    assert "14 calendar days" in r["answer"]
+    assert "30" in r["note"] and "overrides" in r["note"]
+    assert all(c["passage"] and c["section_path"] for c in r["citations"][:1])
