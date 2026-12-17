@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -13,6 +14,7 @@ ADMIN_ROLES = (OWNER, ADMIN)
 
 
 JsonType = JSON().with_variant(JSONB(), "postgresql")
+EmbeddingType = JSON().with_variant(Vector(384), "postgresql")  # pgvector on Postgres, JSON list on SQLite (tests)
 
 
 def new_id() -> str:
@@ -51,6 +53,8 @@ class Client(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     firm_id: Mapped[str] = mapped_column(ForeignKey("firms.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
+    # bumped whenever one of this workspace's documents becomes searchable; part of the answer-cache key
+    index_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -125,4 +129,25 @@ class Extraction(Base):
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
     schema_version: Mapped[str] = mapped_column(String(10))
     data: Mapped[dict] = mapped_column(JsonType)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Chunk(Base):
+    """A retrievable passage. Written by the index stage (delete-then-insert). firm_id/client_id are denormalised
+    so every search can filter on the workspace without a join; search must still join documents.status='ready'."""
+    __tablename__ = "chunks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    firm_id: Mapped[str] = mapped_column(String(36), index=True)
+    client_id: Mapped[str] = mapped_column(String(36), index=True)
+    ordinal: Mapped[int] = mapped_column(Integer)  # position within the document, for neighbour context
+    kind: Mapped[str] = mapped_column(String(20))
+    section_path: Mapped[str] = mapped_column(Text, default="")
+    clause_ref: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    page_start: Mapped[int] = mapped_column(Integer)
+    page_end: Mapped[int] = mapped_column(Integer)
+    bbox: Mapped[list | None] = mapped_column(JsonType, nullable=True)  # on page_start, normalised 0..1
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list | None] = mapped_column(EmbeddingType, nullable=True)
+    embed_model: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

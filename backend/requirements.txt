@@ -29,5 +29,6 @@ httpx==0.28.1                   # FastAPI TestClient
 #   Linux   : apt-get install tesseract-ocr   (add to the Dockerfile for deployment)
 # Without it, scanned pages are flagged "ocr_unavailable" for review, not guessed.
 
-# ---- Planned for later steps (not installed yet) -----------------------
-# Step 4: an embedding model for vector search (e.g. sentence-transformers, or a hosted API).
+# Step 4: embeddings (local ONNX model BAAI/bge-small-en-v1.5, downloaded on first use, no API key)
+fastembed==0.10.0
+pgvector==0.5.1

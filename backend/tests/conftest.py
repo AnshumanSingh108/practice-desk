@@ -59,6 +59,7 @@ def isolated_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "storage"))
     monkeypatch.setattr(settings, "job_backoff_seconds", 0.0)  # retries run immediately in tests
     monkeypatch.setattr(settings, "simulate_transient_marker", "")
+    monkeypatch.setattr(settings, "embedding_backend", "hash")  # no model download in tests
 
 
 @pytest.fixture()

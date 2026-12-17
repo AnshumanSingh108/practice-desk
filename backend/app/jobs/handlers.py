@@ -2,19 +2,21 @@
 document, then write, so a retry after a half-finished attempt never duplicates rows.
 The runner wraps each call + job completion in ONE transaction, so a crash rolls everything back.
 
-extract = the Step 3 pipeline (app/extraction). index is still a placeholder until Step 4 (clause chunking + embeddings).
+extract = the Step 3 pipeline (app/extraction). index = Step 4 (clause-aware chunks + embeddings).
 """
 from pathlib import Path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db.models import EXTRACT, INDEX, Document, Extraction, Job, Page
+from app.db.models import EXTRACT, INDEX, Chunk, Client, Document, Extraction, Job, Page
 from app.documents import storage
 from app.documents.storage import path_for
 from app.extraction import pipeline
-from app.jobs.errors import TransientError
+from app.extraction.schema import ExtractionResult
+from app.indexing import chunker, embedder
+from app.jobs.errors import PermanentError, TransientError
 
 
 def extract_stage(db: Session, doc: Document) -> None:
@@ -43,8 +45,21 @@ def extract_stage(db: Session, doc: Document) -> None:
 
 
 def index_stage(db: Session, doc: Document) -> None:
-    """Placeholder until Step 4 (chunking + embeddings). Will delete-then-insert this document's chunks."""
-    return None
+    """Chunk the stored extraction, embed, and replace this document's chunks. The document only turns READY
+    when the runner commits this together with the job, so 'ready' always means 'searchable'."""
+    row = db.get(Extraction, doc.id)
+    if row is None:
+        raise PermanentError("no extraction to index")
+    drafts = chunker.chunk(ExtractionResult.model_validate(row.data))
+    vectors = embedder.embed_documents([d.embed_text for d in drafts])
+    db.execute(delete(Chunk).where(Chunk.document_id == doc.id))  # idempotent rewrite
+    model = embedder.model_id()
+    for i, (d, v) in enumerate(zip(drafts, vectors)):
+        db.add(Chunk(document_id=doc.id, firm_id=doc.firm_id, client_id=doc.client_id, ordinal=i, kind=d.kind,
+                     section_path=d.section_path, clause_ref=d.clause_ref, page_start=d.page_start,
+                     page_end=d.page_end, bbox=list(d.bbox) if d.bbox else None, text=d.text,
+                     embedding=v, embed_model=model))
+    db.execute(update(Client).where(Client.id == doc.client_id).values(index_version=Client.index_version + 1))
 
 
 HANDLERS = {EXTRACT: extract_stage, INDEX: index_stage}

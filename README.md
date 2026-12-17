@@ -75,5 +75,22 @@ Pipeline per page (`backend/app/extraction/`): the cheapest reliable path, then 
 
 Tests that use the demo files read them from `FIXTURES_DIR` (default: the folder above the repo) and skip if absent; OCR tests skip if Tesseract is not installed.
 
+## Indexing (Step 4)
+After extraction, the `index` job turns the stored extraction into searchable **chunks** (`chunks` table). A document becomes `ready` only when this commits.
+
+| Content | Chunk |
+|---|---|
+| Clause-numbered text (agreements) | one chunk per clause, with its section path, e.g. `Vendor Service Agreement > 13. Schedule C... > 13.2 Operative requirement`; page range kept when a clause crosses a page; long clauses split at sentence boundaries |
+| Other text | one chunk per text block |
+| Table | one chunk per row, `Header: value \| Header: value` |
+| Summary rows, invoice header | one chunk each (`Total: ...`; vendor/number/date/total/parties/references) |
+
+- Repeated running headers/footers ("Page 7 of 24", banners) are excluded from chunks; they stay in the transcription.
+- Every chunk stores `page_start/page_end` and a `bbox`, so a hit can be cited and highlighted.
+- Embeddings: local `BAAI/bge-small-en-v1.5` (384-d, via fastembed, no API key; ~130 MB downloaded on first use). `EMBEDDING_BACKEND=hash` selects a deterministic offline stand-in used by the tests. The model name is stored per chunk.
+- Postgres: pgvector column + HNSW index, and a generated `tsvector` + GIN index for keyword search (Step 5 combines both).
+- Retries rewrite the document's chunks (never duplicate). Each time a document becomes searchable the workspace's `index_version` is bumped; the Step 5 answer cache is keyed on it.
+- Checked on Neon with the real model: the question "deadline to file a remedy request for a delayed cold-chain shipment" ranks clause 13.2 (page 13) first, above the 30-day decoy clauses.
+
 ## Status
-Steps 0-3 done (skeleton; auth, tenancy, access guard, seed; uploads, dedupe, job queue, retries; extraction pipeline). Next: Step 4 indexing, Step 5 search/chat.
+Steps 0-4 done (skeleton; auth, tenancy, access guard, seed; uploads, dedupe, job queue, retries; extraction pipeline; chunking + embeddings). Next: Step 5 search/chat.
