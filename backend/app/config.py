@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     max_file_bytes: int = 20 * 1024 * 1024
     max_files_per_batch: int = 50
     max_pages: int = 100
+    max_ocr_pages: int = 40  # scanned pages per document (OCR is the expensive step)
     max_pdfs_per_client: int = 50
     max_images_per_client: int = 50
     job_max_attempts: int = 3
@@ -34,6 +35,12 @@ class Settings(BaseSettings):
     simulate_transient_marker: str = ""  # demo/test: filenames containing this fail once, transiently
     cache_ttl_seconds: int = 900
     cookie_secure: bool = False  # True behind HTTPS in production
+    tesseract_cmd: str = ""  # path to tesseract(.exe); empty = auto-detect
+    ocr_dpi: int = 300
+    ocr_psm: int = 6  # primary pass: one uniform block (steady on body text and tables)
+    ocr_supplement_psm: int = 3  # second pass: automatic layout; only ADDS words that do not overlap (headlines)
+    ocr_timeout_seconds: int = 90  # per Tesseract call; a timeout is a retryable (transient) failure
+    ocr_low_conf: float = 60.0  # print words below this are flagged for review
     vision_api_key: str = ""  # server-side only
 
 

@@ -75,7 +75,7 @@ def drain(Session):
 def make_pdf(text: str, pages: int = 1) -> bytes:
     doc = pymupdf.open()
     for i in range(pages):
-        doc.new_page().insert_text((72, 72), f"{text} page {i + 1}")
+        doc.new_page().insert_text((72, 72), f"{text} page {i + 1} lorem ipsum dolor sit amet consectetur adipiscing elit")
     return doc.tobytes()
 
 
@@ -83,3 +83,53 @@ def upload(client, client_id, *files):
     """files: (filename, bytes) pairs"""
     return client.post(f"/api/clients/{client_id}/documents",
                        files=[("files", (n, b, "application/octet-stream")) for n, b in files])
+
+
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+FIXTURES = Path(os.environ.get("FIXTURES_DIR", Path(__file__).resolve().parents[3]))
+
+
+def fixture_bytes(rel: str) -> bytes:
+    p = FIXTURES / rel
+    if not p.exists():
+        pytest.skip(f"fixture not found: {p} (set FIXTURES_DIR)")
+    return p.read_bytes()
+
+
+def need_ocr():
+    from app.extraction import ocr
+    from app.jobs.errors import TransientError
+    try:
+        ocr.ensure_available()
+    except TransientError:
+        pytest.skip("Tesseract is not installed")
+
+
+def make_invoice_pdf(columns, rows, summary, vendor="Acme Traders", number="AT-77", dpi=None) -> bytes:
+    """A synthetic invoice whose COLUMN ORDER differs from the demo files (Item | Rate | Qty | Total)."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 60), f"INVOICE {number}", fontsize=18)
+    page.insert_text((50, 82), "Date: 05 Nov 2026 | Currency: INR", fontsize=10)
+    page.insert_text((50, 130), "SELLER", fontsize=9)
+    page.insert_text((50, 144), vendor, fontsize=10)
+    page.insert_text((50, 158), "GSTIN: 27AAPFU0939F1ZV", fontsize=10)
+    page.insert_text((320, 130), "BILL TO", fontsize=9)
+    page.insert_text((320, 144), "Blue Harbour Cafe", fontsize=10)
+    xs = [50, 260, 340, 430]
+    for x, h in zip(xs, columns):
+        page.insert_text((x, 220), h, fontsize=10)
+    y = 244
+    for r in rows:
+        for x, v in zip(xs, r):
+            if v:
+                page.insert_text((x, y), v, fontsize=10)
+        y += 22
+    y += 20
+    for label, amt in summary:
+        page.insert_text((300, y), label, fontsize=10)
+        page.insert_text((430, y), amt, fontsize=10)
+        y += 20
+    return doc.tobytes()

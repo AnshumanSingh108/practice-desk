@@ -42,5 +42,38 @@ cd backend && pip install -r requirements.txt && pytest
 - Extract/index handlers are minimal for now (page count + text-layer text; no OCR, no chunking). Steps 3 and 4 replace them.
 - Demo hook: `SIMULATE_TRANSIENT_MARKER=flaky` makes files whose name contains `flaky` fail once transiently, then recover on retry.
 
+## Extraction (Step 3)
+Pipeline per page (`backend/app/extraction/`): the cheapest reliable path, then one shared layout + parser.
+| Page type | Path | External step |
+|---|---|---|
+| Clean PDF text layer | words + exact boxes straight from the PDF (PyMuPDF) | none |
+| Dense tables | same words -> header-anchored table finder, XY-cut reading order, label/amount summary rows | none |
+| Scans, photos, image-only PDF pages | render 300 dpi -> pick rotation (0/90/180/270 by OCR yield) -> deskew -> Tesseract | **Tesseract**, local process |
+| Handwriting (blue ink) | isolate ink by colour, paint it out of the print image, OCR each line/cell region alone | Tesseract |
+
+- **Routing is per page**, so a mixed PDF (digital cover + photographed register) uses both paths.
+- **External step / failures:** Tesseract is invoked only for pages with no usable text layer and for PNG/JPEG. Engine missing or a call
+  slower than `OCR_TIMEOUT_SECONDS` -> *transient* (retried with backoff, then the document fails at the **extract** stage; fix and `POST .../retry`).
+  Unreadable/encrypted PDF, undecodable image, >100 pages, >40 scanned pages -> *permanent* (fails at once, no retries).
+- **Reading order & tables:** two-column boxes are read box by box, headings stay with their box, tables keep header -> row -> cell, wrapped
+  cells are rejoined, summary rows keep label with amount. Multi-page tables/summaries are merged by the invoice parser.
+- **Invoices:** vendor, invoice number, date, currency, parties (seller / bill-to / ship-to / manufacturer / registrant, each with GSTIN),
+  line items (description, quantity, unit price, amount, plus SKU/HSN/GST), summary lines, displayed total. Roles come from box labels, not position.
+  Missing values are `null` (never 0); a derivable value is offered as `suggested`, never applied.
+- **Reconciliation (reported, never corrected):** rows vs printed subtotal, per-page subtotals, subtotal + taxes + charges vs displayed total,
+  quantity x unit price vs amount. Each is a `warnings[]` entry with the numbers.
+- **Identifiers:** GSTINs get a format check. OCR confusions (O/0, S/5, 'x%'/'ZX') are repaired only if the result passes the strict GSTIN structure;
+  the original text stays in `raw`, the field is `needs_review`, and the change is logged in the page `notes`.
+- **Handwriting:** accepted into the transcript only when Tesseract is confident *and* every token is word-shaped. Otherwise it is a `handwritten`
+  flag with a box and an unverified `text` guess that is **not** in the transcript; non-text marks are `illegible` flags. Low-confidence print words are `low_confidence_ocr` flags.
+- **Citations:** every field has `source {document_id, page (1-based), bbox [x0,y0,x1,y1] in 0..1, text anchor}`; `validate_sources()` checks every one (page exists, box valid, anchor occurs on that page) and the tests require zero failures.
+- **API:** `GET /api/documents/{id}/extraction[?include=words][&download=true]` (JSON export), `GET .../pages/{n}`,
+  `GET .../pages/{n}/image?highlight=x0,y0,x1,y1&crop=true` (OCR pages serve the exact upright image the OCR read, so boxes line up). Schema: `backend/app/extraction/schema.py`.
+- **Limitations:** Tesseract cannot read script handwriting reliably (it is flagged, not guessed); a vision model is the intended upgrade for that single step.
+  Pages that mix a text layer with large embedded images use the text layer only. Layout rules target label/box style invoices; unfamiliar layouts degrade to fewer fields + `field_not_found`, not wrong ones.
+  OCR costs ~5-12 s per scanned page; the handwriting-heavy register page takes ~25 s.
+
+Tests that use the demo files read them from `FIXTURES_DIR` (default: the folder above the repo) and skip if absent; OCR tests skip if Tesseract is not installed.
+
 ## Status
-Steps 0-2 done (skeleton; auth, tenancy, access guard, seed; uploads, dedupe, job queue, retries).
+Steps 0-3 done (skeleton; auth, tenancy, access guard, seed; uploads, dedupe, job queue, retries; extraction pipeline). Next: Step 4 indexing, Step 5 search/chat.

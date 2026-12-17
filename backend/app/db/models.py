@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -9,6 +10,9 @@ from app.db.base import Base
 OWNER, ADMIN, ACCOUNTANT, CLIENT_USER = "owner", "admin", "accountant", "client_user"
 ROLES = (OWNER, ADMIN, ACCOUNTANT, CLIENT_USER)
 ADMIN_ROLES = (OWNER, ADMIN)
+
+
+JsonType = JSON().with_variant(JSONB(), "postgresql")
 
 
 def new_id() -> str:
@@ -108,5 +112,17 @@ class Page(Base):
     __tablename__ = "pages"
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
     page_no: Mapped[int] = mapped_column(Integer, primary_key=True)  # 1-based
-    method: Mapped[str] = mapped_column(String(20))  # text | none (OCR/vision arrive in Step 3)
+    method: Mapped[str] = mapped_column(String(20))  # text (PDF text layer) | ocr
     text: Mapped[str] = mapped_column(Text, default="")
+    width: Mapped[float | None] = mapped_column(Float, nullable=True)  # page units the word boxes were measured in
+    height: Mapped[float | None] = mapped_column(Float, nullable=True)
+    words: Mapped[list | None] = mapped_column(JsonType, nullable=True)  # [text, x0, y0, x1, y1, conf, raw], boxes in 0..1
+
+
+class Extraction(Base):
+    """Whole-document extraction result (schema in app/extraction/schema.py). One row per document."""
+    __tablename__ = "extractions"
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(10))
+    data: Mapped[dict] = mapped_column(JsonType)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

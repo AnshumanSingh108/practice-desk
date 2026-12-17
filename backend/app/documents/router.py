@@ -11,6 +11,7 @@ from app.config import settings
 from app.db.base import get_db
 from app.db.models import Document, Job, User
 from app.documents import storage
+from app.documents.access import load_document
 from app.documents.validate import PDF, Rejection, validate
 from app.jobs import queue
 from app.tenancy import guard
@@ -25,15 +26,6 @@ def _doc(d: Document) -> dict:
         "failed_stage": d.failed_stage, "error": d.error,
         "created_at": d.created_at, "updated_at": d.updated_at,
     }
-
-
-def _load(db: Session, user: User, document_id: str) -> Document:
-    """Every document route goes through here: the document's client must be accessible to the caller."""
-    doc = db.get(Document, document_id)
-    if doc is None:
-        raise guard.not_found()
-    guard.require_client_access(db, user, doc.client_id)
-    return doc
 
 
 @router.post("/clients/{client_id}/documents", status_code=202)
@@ -94,7 +86,7 @@ def list_documents(client_id: str, user: User = Depends(get_current_user), db: S
 
 @router.get("/documents/{document_id}")
 def get_document(document_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    doc = _load(db, user, document_id)
+    doc = load_document(db, user, document_id)
     jobs = db.scalars(select(Job).where(Job.document_id == doc.id).order_by(Job.created_at))
     return {**_doc(doc), "jobs": [
         {"stage": j.stage, "state": j.state, "attempts": j.attempts,
@@ -103,7 +95,7 @@ def get_document(document_id: str, user: User = Depends(get_current_user), db: S
 
 @router.post("/documents/{document_id}/retry")
 def retry(document_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    doc = _load(db, user, document_id)
+    doc = load_document(db, user, document_id)
     if not queue.retry_failed(db, doc):
         raise HTTPException(409, "Only failed documents can be retried")
     return _doc(doc)

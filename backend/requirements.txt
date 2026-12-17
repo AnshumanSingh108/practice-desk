@@ -1,13 +1,33 @@
+# ---- Web API -----------------------------------------------------------
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-pydantic-settings==2.7.0
+python-multipart==0.0.20        # multipart file uploads
+pydantic-settings==2.7.0        # config from env files
+
+# ---- Database ----------------------------------------------------------
 sqlalchemy==2.0.36
-alembic==1.14.0
-psycopg[binary]==3.2.3
-python-multipart==0.0.20
-pymupdf==1.25.1
-pdfplumber==0.11.4
-pytest==8.3.4
-httpx==0.28.1
+alembic==1.14.0                 # migrations
+psycopg[binary]==3.2.3          # Postgres (Neon) driver
+
+# ---- Auth --------------------------------------------------------------
 pyjwt==2.10.1
 bcrypt==4.2.1
+
+# ---- Extraction (Step 3) -----------------------------------------------
+pymupdf==1.25.1                 # PDF text layer, words + bounding boxes, page rendering
+pillow==11.1.0                  # image load, EXIF rotation, crops for scanned pages
+pytesseract==0.3.13             # Python wrapper for the Tesseract OCR engine
+numpy==2.5.5                   # skew search and handwriting (ink) segmentation
+
+# ---- Tests -------------------------------------------------------------
+pytest==8.3.4
+httpx==0.28.1                   # FastAPI TestClient
+
+# ---- System dependency (NOT installed by pip) --------------------------
+# Tesseract OCR engine (v5.x) must be installed on the machine and on PATH:
+#   Windows : installer from https://github.com/UB-Mannheim/tesseract/wiki
+#   Linux   : apt-get install tesseract-ocr   (add to the Dockerfile for deployment)
+# Without it, scanned pages are flagged "ocr_unavailable" for review, not guessed.
+
+# ---- Planned for later steps (not installed yet) -----------------------
+# Step 4: an embedding model for vector search (e.g. sentence-transformers, or a hosted API).
