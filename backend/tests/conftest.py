@@ -46,3 +46,40 @@ def make_client(Session, ids):
 
     yield make
     app.dependency_overrides.clear()
+
+
+import pymupdf  # noqa: E402
+
+from app.config import settings  # noqa: E402
+from app.jobs.runner import run_one  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "storage"))
+    monkeypatch.setattr(settings, "job_backoff_seconds", 0.0)  # retries run immediately in tests
+    monkeypatch.setattr(settings, "simulate_transient_marker", "")
+
+
+@pytest.fixture()
+def drain(Session):
+    """Run the worker until no job is runnable. Returns how many jobs ran."""
+    def go(handlers=None, limit=100):
+        n = 0
+        while n < limit and run_one(Session, "test-worker", handlers):
+            n += 1
+        return n
+    return go
+
+
+def make_pdf(text: str, pages: int = 1) -> bytes:
+    doc = pymupdf.open()
+    for i in range(pages):
+        doc.new_page().insert_text((72, 72), f"{text} page {i + 1}")
+    return doc.tobytes()
+
+
+def upload(client, client_id, *files):
+    """files: (filename, bytes) pairs"""
+    return client.post(f"/api/clients/{client_id}/documents",
+                       files=[("files", (n, b, "application/octet-stream")) for n, b in files])

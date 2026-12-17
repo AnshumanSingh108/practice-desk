@@ -20,11 +20,18 @@ class Settings(BaseSettings):
         return v
 
     storage_dir: str = "./storage"
-    max_file_mb: int = 20
+    max_file_bytes: int = 20 * 1024 * 1024
+    max_files_per_batch: int = 50
     max_pages: int = 100
     max_pdfs_per_client: int = 50
+    max_images_per_client: int = 50
     job_max_attempts: int = 3
     per_firm_max_running_jobs: int = 2
+    job_backoff_seconds: float = 2.0
+    job_stale_seconds: int = 600
+    worker_poll_seconds: float = 1.0
+    run_worker_in_api: bool = False  # run the worker loop as a thread inside the API (free-tier hosting)
+    simulate_transient_marker: str = ""  # demo/test: filenames containing this fail once, transiently
     cache_ttl_seconds: int = 900
     cookie_secure: bool = False  # True behind HTTPS in production
     vision_api_key: str = ""  # server-side only

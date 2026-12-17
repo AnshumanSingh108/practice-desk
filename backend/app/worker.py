@@ -1,15 +1,10 @@
-"""Worker entry point: python -m app.worker
+"""Worker entry point: python -m app.worker  (scale by running more copies)."""
+import logging
 
-Step 2 will claim jobs with SELECT ... FOR UPDATE SKIP LOCKED.
-"""
-import time
-
-
-def main() -> None:
-    print("worker started (no jobs implemented yet)")
-    while True:
-        time.sleep(5)
-
+from app.db.base import SessionLocal
+from app.jobs.runner import loop
 
 if __name__ == "__main__":
-    main()
+    logging.basicConfig(level=logging.INFO)
+    print("worker started")
+    loop(SessionLocal)

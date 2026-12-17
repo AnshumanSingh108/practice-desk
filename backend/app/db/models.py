@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -54,3 +54,59 @@ class ClientAssignment(Base):
     __tablename__ = "client_assignments"
     client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+# --- documents & jobs -------------------------------------------------------
+QUEUED, PROCESSING, READY, FAILED = "queued", "processing", "ready", "failed"
+DOC_STATUSES = (QUEUED, PROCESSING, READY, FAILED)
+EXTRACT, INDEX = "extract", "index"
+STAGES = (EXTRACT, INDEX)
+J_QUEUED, J_RUNNING, J_SUCCEEDED, J_FAILED = "queued", "running", "succeeded", "failed"
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    # Same bytes twice in one workspace -> one row. Same bytes in another
+    # workspace is a different document (workspaces never share data).
+    __table_args__ = (UniqueConstraint("client_id", "sha256"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    firm_id: Mapped[str] = mapped_column(ForeignKey("firms.id"), index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64))
+    mime: Mapped[str] = mapped_column(String(40))
+    size: Mapped[int] = mapped_column(Integer)
+    pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default=QUEUED)
+    failed_stage: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    # One job per (document, stage): enqueueing twice is a no-op.
+    __table_args__ = (UniqueConstraint("document_id", "stage"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), index=True)
+    firm_id: Mapped[str] = mapped_column(String(36), index=True)  # denormalised for per-firm fairness
+    stage: Mapped[str] = mapped_column(String(20))
+    state: Mapped[str] = mapped_column(String(20), default=J_QUEUED, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    locked_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Page(Base):
+    """Per-page transcription. Written by the extract stage (delete-then-insert, so retries never duplicate)."""
+    __tablename__ = "pages"
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
+    page_no: Mapped[int] = mapped_column(Integer, primary_key=True)  # 1-based
+    method: Mapped[str] = mapped_column(String(20))  # text | none (OCR/vision arrive in Step 3)
+    text: Mapped[str] = mapped_column(Text, default="")
