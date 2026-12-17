@@ -103,5 +103,16 @@ After extraction, the `index` job turns the stored extraction into searchable **
 - **Chats are private**: a session belongs to its author and one workspace; anyone else (including firm owners) gets 404. A terse follow-up borrows the previous question for retrieval.
 - Limitation: being extractive, it cannot combine facts from several places or do arithmetic; it cites corroborating passages instead. A generative answerer could be added behind the same gate.
 
+## Frontend (Step 6)
+React + Vite single-page app in `frontend/` (no UI framework; the API is the only dependency).
+
+- **Sign in / sign up** (sign-up creates a new firm you own). The session is an httpOnly cookie; no token is stored in JS.
+- **Client switcher**: the sidebar lists only the workspaces the API says you may see; owners/admins can add one.
+- **Documents**: drag-and-drop or pick up to 50 files; per-file result (accepted / duplicate / rejected with the reason); live status (Queued, Processing, Ready, Failed) polled every 2 s while anything is in flight; failed documents show the failed stage and error, with a Retry button.
+- **Viewer**: structured fields with their page link, reconciliation checks, "needs a human look" flags (handwriting, illegible, repaired IDs), line items, and the page image with the cited box highlighted; clicking any field, row or warning jumps to its page and box. Transcript toggle and JSON download.
+- **Ask**: chat with Not-found styling, "cached" tag, per-answer citations that open the viewer on the cited page and box, and a list of your earlier conversations.
+
+Run: start the API (`uvicorn app.main:app`) and a worker (or `RUN_WORKER_IN_API=true`), then `cd frontend && npm install && npm run dev` and open http://localhost:5173 (the dev server proxies `/api` to port 8000). Demo logins are listed under Run locally. For a separate API host set `VITE_API_URL` at build time (needs CORS and a cross-site cookie; covered in the deploy step).
+
 ## Status
-Steps 0-5 done (skeleton; auth/tenancy; uploads + jobs; extraction; chunking + embeddings; search/chat/cache). Next: Step 6 frontend, Step 7 eval, Step 8 docs, Step 9 deploy.
+Steps 0-6 done (skeleton; auth/tenancy; uploads + jobs; extraction; chunking + embeddings; search/chat/cache; React UI). Next: Step 7 eval, Step 8 docs, Step 9 deploy.
