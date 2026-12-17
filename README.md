@@ -9,13 +9,18 @@ Multi-tenant document intelligence for accounting practices (UBI SDE take-home).
 - `scripts/` seed and utility scripts
 - `HLD/`, `LLD/` design documents
 
-## Run locally
+## Run locally (Neon Postgres, no Docker needed)
 ```
-cp .env.example .env
-docker compose up --build        # db + api + worker
-cd frontend && npm install && npm run dev
+cp .env.example .env             # put your Neon DATABASE_URL in .env
+cd backend
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows
+alembic upgrade head             # create tables
+python ../scripts/seed_demo.py   # demo firms/users/clients
+uvicorn app.main:app --reload    # API on :8000, docs at /docs
+cd ../frontend && npm install && npm run dev
 ```
-API health: http://localhost:8000/health
+Docker alternative: `docker compose up --build`.
+Demo accounts (synthetic): see `backend/app/seed.py`; all share one demo password.
 
 ## Tests
 ```
@@ -23,4 +28,4 @@ cd backend && pip install -r requirements.txt && pytest
 ```
 
 ## Status
-Step 0 (skeleton) done. See plan for Steps 1-9.
+Step 0 skeleton and Step 1 (auth, tenancy, access guard, seed) done.

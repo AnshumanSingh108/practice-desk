@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     per_firm_max_running_jobs: int = 2
     cache_ttl_seconds: int = 900
+    cookie_secure: bool = False  # True behind HTTPS in production
     vision_api_key: str = ""  # server-side only
 
 
