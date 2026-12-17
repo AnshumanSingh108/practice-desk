@@ -151,7 +151,7 @@ React + Vite single-page app in `frontend/` (no UI framework; the API is the onl
 Run: start the API (`uvicorn app.main:app`) and a worker (or `RUN_WORKER_IN_API=true`), then `cd frontend && npm install && npm run dev` and open http://localhost:5173 (the dev server proxies `/api` to port 8000). Demo logins are listed under Run locally. For a separate API host set `VITE_API_URL` at build time (needs CORS and a cross-site cookie; covered in the deploy step).
 
 ### Evaluation
-`python eval/run_eval.py` (from `backend/`) runs 13 end-to-end checks on the synthetic documents in `fixtures/` (agreement with a buried clause, distractor notice, unanswerable questions, tenant isolation, reconciliation, OCR/handwriting, duplicates/failures, cache). Latest result: **13/13 pass**, see `eval/results.md` and `eval/README.md`. The fixtures are fictional demo documents ("FICTIONAL QA SAMPLE"); no real client data is in the repo.
+`python eval/run_eval.py` (from `backend/`) runs 16 end-to-end checks on the synthetic documents in `fixtures/` (agreement with a buried clause, distractor notice, unanswerable questions, tenant isolation, reconciliation, OCR/handwriting, duplicates/failures, cache). Latest result: **16/16 pass**, see `eval/results.md` and `eval/README.md`. The fixtures are fictional demo documents ("FICTIONAL QA SAMPLE"); no real client data is in the repo.
 
 ## Status
 Steps 0-8 done: skeleton, auth/tenancy, uploads + jobs, extraction, indexing, search/chat/cache, UI, evaluation, HLD/LLD. Remaining: deployment and the live demo link.

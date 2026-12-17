@@ -1,6 +1,6 @@
 # Evaluation
 
-`run_eval.py` runs the real system end to end on the demo documents in `../fixtures/` and checks 13 behaviours.
+`run_eval.py` runs the real system end to end on the demo documents in `../fixtures/` and checks 16 behaviours.
 It uses the real API in-process with a throw-away SQLite database and storage folder (it never touches Neon), uploads
 every fixture through the public upload endpoint, lets the real worker run (text layer, OCR, indexing), then asks.
 
@@ -27,7 +27,10 @@ Takes about 2 minutes (mostly OCR). Writes `results.json` and `results.md`; exit
 | ocr_and_recovery | rotated/scanned images are read; handwriting is flagged and not invented; a mangled GSTIN is repaired but marked for review |
 | duplicates_and_failures | duplicate upload returns the same document; corrupted PDF fails at `extract` after bounded attempts and is not searchable |
 | cache_is_scoped_and_invalidated | repeat question is a cache hit; indexing a new document invalidates it |
+| steel_question_per_workspace | the same steel question in Juniper and Meridian gives different answers, each citing its own workspace's invoice |
+| parties_kept_separate | seller, manufacturer and bill-to are answered from separate passages; the GSTIN of a party the documents never mention is not answered |
+| document_scope_and_conflict | a question can target one document; passages with different values are shown with an explanation |
 
-The unit/integration tests (`backend/tests`, 72 tests) cover the same areas at a finer grain and run with the hash embedder.
+The unit/integration tests (`backend/tests`, 76 tests) cover the same areas at a finer grain and run with the hash embedder.
 The checks are deliberately written against behaviour a reviewer would care about, not against implementation details.
 **Found by this eval:** "Who is the CEO of the vendor?" was answered with the page-1 title line because the single word "vendor" matched. The answer gate now requires at least two matching terms for multi-term questions (regression test added).
