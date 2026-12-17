@@ -89,7 +89,7 @@ def page_image(document_id: str, page_no: int, highlight: str | None = None, cro
             raise guard.not_found()
         img = Image.open(p).convert("RGB")
     else:
-        pdf = pymupdf.open(stream=storage.path_for(doc.firm_id, doc.client_id, doc.sha256).read_bytes(), filetype="pdf")
+        pdf = pymupdf.open(stream=storage.local_path(doc.firm_id, doc.client_id, doc.sha256).read_bytes(), filetype="pdf")
         pg = pdf[page_no - 1]
         pix = pg.get_pixmap(matrix=pymupdf.Matrix(width / pg.rect.width, width / pg.rect.width), alpha=False)
         img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)

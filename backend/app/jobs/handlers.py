@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db.models import EXTRACT, INDEX, Chunk, Client, Document, Extraction, Job, Page
 from app.documents import storage
-from app.documents.storage import path_for
+from app.documents.storage import local_path
 from app.extraction import pipeline
 from app.extraction.schema import ExtractionResult
 from app.indexing import chunker, embedder
@@ -27,7 +27,7 @@ def extract_stage(db: Session, doc: Document) -> None:
         if job and job.attempts <= 1:
             raise TransientError("simulated transient dependency failure")
 
-    data = Path(path_for(doc.firm_id, doc.client_id, doc.sha256)).read_bytes()
+    data = Path(local_path(doc.firm_id, doc.client_id, doc.sha256)).read_bytes()
     result, images = pipeline.extract(data, doc.mime, doc.id)  # PermanentError / TransientError carry the retry policy
 
     db.execute(delete(Page).where(Page.document_id == doc.id))  # idempotent rewrite

@@ -143,3 +143,17 @@ def test_client_user_can_upload_only_to_own_workspace(make_client, ids):
     carol = make_client("carol@juniper.test")
     assert upload(carol, juniper(ids), ("c.pdf", make_pdf("C"))).status_code == 202
     assert upload(carol, ids["clients"]["Meridian Venue Works"], ("c.pdf", make_pdf("C"))).status_code == 404
+
+
+def test_blob_mirror_restores_files_after_the_disk_is_wiped(Session, monkeypatch, tmp_path):
+    import shutil
+    from app.config import settings
+    from app.documents import storage
+    monkeypatch.setattr(settings, "blob_mirror", True)
+    monkeypatch.setattr(storage, "_session_factory", lambda: Session)
+    from PIL import Image
+    storage.save("F", "C", "abc123", b"%PDF-original-bytes")
+    storage.save_page_image("F", "C", "abc123", 1, Image.new("RGB", (40, 30), "white"))
+    shutil.rmtree(settings.storage_dir)  # a redeploy on an ephemeral disk
+    assert storage.local_path("F", "C", "abc123").read_bytes() == b"%PDF-original-bytes"
+    assert storage.page_image_path("F", "C", "abc123", 1).read_bytes()[:2] == b"\xff\xd8"

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
         return v
 
     storage_dir: str = "./storage"
+    blob_mirror: bool = False  # also keep file bytes in Postgres so ephemeral-disk hosts lose nothing on restart
+    seed_demo: bool = False  # create the synthetic demo firms/users on startup (deployed demo only)
+    serve_frontend: bool = True  # serve frontend/dist from the API when it exists (single-container deploy)
     max_file_bytes: int = 20 * 1024 * 1024
     max_files_per_batch: int = 50
     max_pages: int = 100

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.orm import Mapped, mapped_column
@@ -185,4 +185,14 @@ class AnswerCache(Base):
     question: Mapped[str] = mapped_column(Text)
     response: Mapped[dict] = mapped_column(JsonType)
     hits: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Blob(Base):
+    """Durable copy of stored files (originals and OCR page images), keyed by their storage path relative to
+    STORAGE_DIR. Only written when BLOB_MIRROR=true: on hosts with an ephemeral disk the local file is a cache that
+    is restored from here on demand."""
+    __tablename__ = "blobs"
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

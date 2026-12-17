@@ -1,0 +1,17 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+fixtures
+eval
+HLD
+LLD
+backend/storage
+backend/.env
+.env*
+*.db
+neon.ts
+package.json
+package-lock.json
