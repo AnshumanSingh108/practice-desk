@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     run_worker_in_api: bool = False  # run the worker loop as a thread inside the API (free-tier hosting)
     simulate_transient_marker: str = ""  # demo/test: filenames containing this fail once, transiently
     embedding_backend: str = "fastembed"  # fastembed | hash (tests / offline)
+    min_similarity: float = 0.5  # fastembed only: best chunk below this cosine => 'Not found'
+    min_term_coverage: float = 0.5  # share of the question's content terms a supporting chunk must contain
+    search_top_k: int = 8
     cache_ttl_seconds: int = 900
     cookie_secure: bool = False  # True behind HTTPS in production
     tesseract_cmd: str = ""  # path to tesseract(.exe); empty = auto-detect

@@ -92,5 +92,16 @@ After extraction, the `index` job turns the stored extraction into searchable **
 - Retries rewrite the document's chunks (never duplicate). Each time a document becomes searchable the workspace's `index_version` is bumped; the Step 5 answer cache is keyed on it.
 - Checked on Neon with the real model: the question "deadline to file a remedy request for a delayed cold-chain shipment" ranks clause 13.2 (page 13) first, above the 30-day decoy clauses.
 
+## Search and chat (Step 5)
+`POST /api/clients/{id}/chat {question, session_id?}` answers from that client's documents only; `GET /api/clients/{id}/search?q=` returns the ranked evidence; `GET .../chat/sessions[/{sid}]` lists and replays the caller's own conversations.
+
+- **Hybrid retrieval**: pgvector similarity + Postgres full-text, fused by reciprocal rank, restricted to the workspace and to documents with status `ready`.
+- **Extractive answers, no generative model**: an answer is one or two sentences copied from the best chunk, so nothing can be invented. Each answer has citations (document, page, bbox, clause, quote).
+- **Honest "Not found"**: no answer when no chunk covers enough of the question's terms (`MIN_TERM_COVERAGE`), when the best chunk is not close enough (`MIN_SIMILARITY`, real model), or when the only matching sentences are disclaimers ("it does not state the filing deadline") or don't state a value for a how-many/when/how-much question. Then `found=false` with no citations.
+- **Specific beats generic**: a clause that merely says it "overrides the standard shipment deadline" is not treated as being about standard shipments. On the demo agreement the cold-chain question returns 14 days (13.2, page 13) and the standard-shipment question returns 30 days (1.2, page 1).
+- **Cache**: key = firm, client, `index_version`, embedding model, answer-logic version, normalised question; TTL `CACHE_TTL_SECONDS`. Access is checked before the lookup. A newly indexed document bumps `index_version`, so stale answers become unreachable. Never shared between clients.
+- **Chats are private**: a session belongs to its author and one workspace; anyone else (including firm owners) gets 404. A terse follow-up borrows the previous question for retrieval.
+- Limitation: being extractive, it cannot combine facts from several places or do arithmetic; it cites corroborating passages instead. A generative answerer could be added behind the same gate.
+
 ## Status
-Steps 0-4 done (skeleton; auth, tenancy, access guard, seed; uploads, dedupe, job queue, retries; extraction pipeline; chunking + embeddings). Next: Step 5 search/chat.
+Steps 0-5 done (skeleton; auth/tenancy; uploads + jobs; extraction; chunking + embeddings; search/chat/cache). Next: Step 6 frontend, Step 7 eval, Step 8 docs, Step 9 deploy.
