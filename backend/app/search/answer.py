@@ -46,7 +46,7 @@ def _cov(qterms: list[str], h: Hit) -> float:
 def _pick(qterms: list[str], q: str, h: Hit) -> list[str] | None:
     sents = _sentences(h)
     want_num = bool(_NUMERIC_Q.search(q))
-    need = max(1, math.ceil(0.4 * len(qterms)))
+    need = max(1, math.ceil(0.4 * len(qterms)), min(2, len(qterms)))  # one shared word ("vendor") is not evidence
     best, best_s = None, 0.0
     for i, s in enumerate(sents):
         ov = T.coverage(qterms, s) * len(qterms)

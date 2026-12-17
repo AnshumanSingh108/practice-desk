@@ -89,7 +89,8 @@ def upload(client, client_id, *files):
 import os  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-FIXTURES = Path(os.environ.get("FIXTURES_DIR", Path(__file__).resolve().parents[3]))
+# synthetic demo documents committed under <repo>/fixtures (override with FIXTURES_DIR)
+FIXTURES = Path(os.environ.get("FIXTURES_DIR", Path(__file__).resolve().parents[2] / "fixtures"))
 
 
 def fixture_bytes(rel: str) -> bytes:

@@ -94,3 +94,9 @@ def test_documents_are_not_searchable_until_ready(make_client, ids, Session):
     upload(dave, cid, (AGREEMENT[0], fixture_bytes(AGREEMENT[1])))
     assert run_one(Session, "w", HANDLERS)  # extract only; index job still queued
     assert ask(dave, cid, Q)["found"] is False
+
+
+def test_one_shared_word_is_not_an_answer(cedar):
+    dave, cid = cedar
+    r = ask(dave, cid, "Who is the CEO of the vendor?")  # 'vendor' appears in the title line, 'CEO' nowhere
+    assert r["found"] is False and r["citations"] == []

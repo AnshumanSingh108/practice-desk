@@ -1,0 +1,98 @@
+{
+  "backend": "fastembed",
+  "passed": 13,
+  "total": 13,
+  "checks": [
+    {
+      "id": "buried_clause",
+      "title": "A rule buried on page 13 of a 24-page agreement is found and cited",
+      "passed": true,
+      "evidence": "answer='13.2 Operative requirement The parties agree that for a delayed temperature-controlled shipment, a remedy requ' cite=02_vendor_agreement_24_pages.pdf p.13 clause=13.2",
+      "seconds": 0.1
+    },
+    {
+      "id": "specific_beats_generic",
+      "title": "The same agreement's generic 30-day rule answers a standard-shipment question, not the 14-day one",
+      "passed": true,
+      "evidence": "answer='1.2 Operative requirement The parties agree that standard-delay remedy requests must be received within 30 cal' cite p.1",
+      "seconds": 0.1
+    },
+    {
+      "id": "distractor_not_an_answer",
+      "title": "A notice that explicitly does not state the deadline is not treated as the answer",
+      "passed": true,
+      "evidence": "found=False answer='Not found in the documents uploaded for this client.'",
+      "seconds": 0.0
+    },
+    {
+      "id": "honest_not_found",
+      "title": "Questions the documents cannot answer return 'Not found' with no citations",
+      "passed": true,
+      "evidence": "all 4 unanswerable questions refused",
+      "seconds": 0.4
+    },
+    {
+      "id": "tenant_isolation",
+      "title": "Other firms, unassigned accountants and anonymous callers cannot reach a workspace by any route",
+      "passed": true,
+      "evidence": "no route leaked (30+ requests)",
+      "seconds": 0.2
+    },
+    {
+      "id": "no_cross_client_answers",
+      "title": "The same question in a workspace without the agreement is not answered and not served from cache",
+      "passed": true,
+      "evidence": "found=False cached=False cedar_citations=0",
+      "seconds": 0.1
+    },
+    {
+      "id": "reconciliation",
+      "title": "Totals are checked, not trusted: a mismatch is reported (never silently fixed) and a clean invoice stays clean",
+      "passed": true,
+      "evidence": "steel: total 112406.80, 30 rows, warnings=['gstin_format_invalid']; timber scan: ['missing_value', 'total_mismatch', 'gstin_format_invalid']; scanned png: ['total_mismatch']",
+      "seconds": 0.1
+    },
+    {
+      "id": "credit_note_and_references",
+      "title": "A credit note keeps its negative total and its link to the original invoice",
+      "passed": true,
+      "evidence": "type=credit_note total=-2102.76 refs='Document series TRAINING / NO LIVE REGISTRY PO / Original invoice RM-071 Ack / shipment DE'",
+      "seconds": 0.0
+    },
+    {
+      "id": "multi_page_register",
+      "title": "A 7-page, 12-column GST register yields every row (173) with no page dropped",
+      "passed": true,
+      "evidence": "rows per page=[25, 25, 25, 25, 25, 25, 23] columns=[12]",
+      "seconds": 0.0
+    },
+    {
+      "id": "citations_verifiable",
+      "title": "Every cited value points at a real page, a valid box, and text that is actually on that page",
+      "passed": true,
+      "evidence": "14 documents checked, 0 bad citations []",
+      "seconds": 0.2
+    },
+    {
+      "id": "ocr_and_recovery",
+      "title": "Rotated/scanned images are read; handwriting is flagged, never invented; a mangled ID is repaired but marked for review",
+      "passed": true,
+      "evidence": "rotated jpg: ready, 16 rows; registration GSTIN 05DEMOX0105A1ZX (page showed 'OODEMOXO105A12x%', review=True); timber handwriting: 2 flag(s) with box, guess kept out of transcript",
+      "seconds": 0.1
+    },
+    {
+      "id": "duplicates_and_failures",
+      "title": "Duplicates collapse to one document; a corrupted file fails visibly at the right stage with bounded retries",
+      "passed": true,
+      "evidence": "duplicate->same id=True; corrupted: failed at extract after 1 attempt(s), not searchable=True",
+      "seconds": 0.1
+    },
+    {
+      "id": "cache_is_scoped_and_invalidated",
+      "title": "Repeat questions hit the cache; a newly indexed document invalidates it",
+      "passed": true,
+      "evidence": "repeat cached=True; after indexing a new document cached=False",
+      "seconds": 0.2
+    }
+  ]
+}
