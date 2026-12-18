@@ -1,0 +1,17 @@
+# Render Blueprint: one free Docker web service (API + in-process worker + built UI).
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repository; paste DATABASE_URL when asked.
+services:
+  - type: web
+    name: practice-desk
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false            # your Neon connection string (pooled); never committed
+      - key: SECRET_KEY
+        generateValue: true    # random, kept by Render
+      - key: SEED_DEMO
+        value: "true"          # synthetic demo accounts

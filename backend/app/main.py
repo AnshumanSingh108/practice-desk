@@ -25,6 +25,10 @@ async def lifespan(_: FastAPI):
         with SessionLocal() as db:
             seed(db)
         logging.getLogger("app").info("demo data ensured")
+    if settings.run_worker_in_api and settings.embedding_backend == "fastembed":
+        # load the embedding model now so the first question after a cold start is not slow
+        from app.indexing import embedder
+        threading.Thread(target=lambda: embedder.embed_query("warm up"), daemon=True).start()
     stop = threading.Event()
     if settings.run_worker_in_api:
         threading.Thread(target=loop, args=(SessionLocal, stop), daemon=True).start()

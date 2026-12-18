@@ -1,5 +1,5 @@
-# Single-container deployment (API + in-process worker + built UI). Used for the hosted demo (Hugging Face Space,
-# Docker SDK). Local development does not need it: see README "Run locally".
+# Single-container deployment (API + in-process worker + built UI). Used for the hosted demo (Render,
+# Docker runtime). Local development does not need it: see README "Run locally".
 FROM node:22-slim AS ui
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
